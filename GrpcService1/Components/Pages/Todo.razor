@@ -1,0 +1,177 @@
+@page "/todo"
+@inject TodoRepository Repo
+
+<h3>Todo List</h3>
+
+<div class="mb-3">
+    <input @bind="_newTitle" placeholder="What needs to be done?" />
+    <button @onclick="CreateTodo" class="btn btn-primary btn-sm" disabled="@_isAdding">
+        @(_isAdding ? "Adding..." : "Add")
+    </button>
+</div>
+
+@if (_isLoading)
+{
+    <p>Loading...</p>
+}
+else if (_errorMessage is not null)
+{
+    <div class="alert alert-danger">@_errorMessage</div>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Title</th>
+                <th>Done</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var todo in _todos!)
+            {
+                <tr>
+                    <td>@todo.Id</td>
+                    <td>
+                        @if (_editingId == todo.Id)
+                        {
+                            <input @bind="_editTitle" />
+                            <button @onclick="() => SaveEdit(todo.Id)" class="btn btn-success btn-sm">Save</button>
+                            <button @onclick="CancelEdit" class="btn btn-secondary btn-sm">Cancel</button>
+                        }
+                        else
+                        {
+                            @todo.Title
+                        }
+                    </td>
+                    <td>
+                        <input type="checkbox" checked="@todo.IsComplete"
+                               @onchange="(e) => ToggleComplete(todo, (bool)e.Value!)" />
+                    </td>
+                    <td>
+                        <button @onclick="() => StartEdit(todo)" class="btn btn-warning btn-sm">Edit</button>
+                        <button @onclick="() => DeleteTodo(todo.Id)" class="btn btn-danger btn-sm">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<TodoEntity>? _todos;
+    private string _newTitle = "";
+    private int? _editingId;
+    private string _editTitle = "";
+    private bool _isLoading;
+    private bool _isAdding;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTodos();
+    }
+
+    private async Task LoadTodos()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            _todos = await Repo.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to load todos: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task CreateTodo()
+    {
+        if (string.IsNullOrWhiteSpace(_newTitle)) return;
+
+        _isAdding = true;
+        _errorMessage = null;
+
+        try
+        {
+            await Repo.CreateAsync(_newTitle);
+            _newTitle = "";
+            await LoadTodos();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to create todo: {ex.Message}";
+        }
+        finally
+        {
+            _isAdding = false;
+        }
+    }
+
+    private async Task ToggleComplete(TodoEntity todo, bool isComplete)
+    {
+        _errorMessage = null;
+
+        try
+        {
+            await Repo.UpdateAsync(todo.Id, todo.Title, isComplete);
+            todo.IsComplete = isComplete;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to update todo: {ex.Message}";
+        }
+    }
+
+    private void StartEdit(TodoEntity todo)
+    {
+        _editingId = todo.Id;
+        _editTitle = todo.Title;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editTitle = "";
+    }
+
+    private async Task SaveEdit(int id)
+    {
+        _errorMessage = null;
+
+        try
+        {
+            var isComplete = _todos!.First(t => t.Id == id).IsComplete;
+            await Repo.UpdateAsync(id, _editTitle, isComplete);
+            _editingId = null;
+            await LoadTodos();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to save changes: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteTodo(int id)
+    {
+        _errorMessage = null;
+
+        try
+        {
+            await Repo.DeleteAsync(id);
+            await LoadTodos();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to delete todo: {ex.Message}";
+        }
+    }
+}

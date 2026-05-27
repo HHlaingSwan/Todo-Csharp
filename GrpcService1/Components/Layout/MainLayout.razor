@@ -1,0 +1,13 @@
+@inherits LayoutComponentBase
+
+<nav class="navbar navbar-expand navbar-dark bg-dark mb-3 px-3">
+    <a class="navbar-brand" href="/">Todo App</a>
+    <div class="navbar-nav">
+        <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Home</NavLink>
+        <NavLink class="nav-link" href="todo">Todo</NavLink>
+    </div>
+</nav>
+
+<div class="container">
+    @Body
+</div>
